@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API Performance Monitor</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<nav>
+    <span class="logo">📡 API Monitor</span>
+    <span>Check if any website or API is online</span>
+</nav>
+
+<div class="container">
+    <h1>API <span>Performance</span> Monitor</h1>
+    <p class="subtitle">Enter any URL to check its status and response time</p>
+
+    <div class="check-box">
+        <div class="input-row">
+            <input type="text" id="urlInput" placeholder="e.g. google.com or https://api.github.com" />
+            <button onclick="checkURL()">Check</button>
+        </div>
+
+        <div class="loader" id="loader">⏳ Checking...</div>
+
+        <div class="result-box" id="resultBox">
+            <div class="result-header">
+                <div class="status-dot" id="statusDot"></div>
+                <h3 id="resultURL"></h3>
+            </div>
+            <div class="metrics">
+                <div class="metric">
+                    <div class="label">STATUS</div>
+                    <div class="value" id="statusCode"></div>
+                </div>
+                <div class="metric">
+                    <div class="label">RESPONSE TIME</div>
+                    <div class="value" id="responseTime"></div>
+                </div>
+                <div class="metric">
+                    <div class="label">RESULT</div>
+                    <div class="value" id="resultText"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="history-box">
+        <h2>📋 Recent Checks</h2>
+        <div id="historyList">
+            <div class="history-empty">No checks yet. Enter a URL above to get started.</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    async function checkURL() {
+        const url = document.getElementById("urlInput").value.trim();
+        if (!url) return;
+
+        document.getElementById("loader").classList.add("show");
+        document.getElementById("resultBox").classList.remove("show");
+
+        const resp = await fetch("/check", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url })
+        });
+
+        const data = await resp.json();
+        document.getElementById("loader").classList.remove("show");
+        showResult(data);
+        loadHistory();
+    }
+
+    function showResult(data) {
+        const box = document.getElementById("resultBox");
+        box.classList.add("show");
+
+        document.getElementById("resultURL").textContent = data.url;
+        document.getElementById("statusDot").className = "status-dot " + (data.ok ? "dot-green" : "dot-red");
+        document.getElementById("statusCode").textContent = data.status;
+        document.getElementById("statusCode").className = "value " + (data.ok ? "green" : "red");
+
+        if (data.response_time !== null) {
+            const ms = data.response_time;
+            const color = ms < 300 ? "green" : ms < 800 ? "yellow" : "red";
+            document.getElementById("responseTime").textContent = ms + " ms";
+            document.getElementById("responseTime").className = "value " + color;
+        } else {
+            document.getElementById("responseTime").textContent = "N/A";
+            document.getElementById("responseTime").className = "value red";
+        }
+
+        document.getElementById("resultText").textContent = data.ok ? "Online ✅" : "Offline ❌";
+        document.getElementById("resultText").className = "value " + (data.ok ? "green" : "red");
+    }
+
+    async function loadHistory() {
+        const resp = await fetch("/history");
+        const data = await resp.json();
+        const list = document.getElementById("historyList");
+
+        if (data.length === 0) {
+            list.innerHTML = '<div class="history-empty">No checks yet.</div>';
+            return;
+        }
+
+        list.innerHTML = data.map(item => `
+            <div class="history-item">
+                <span class="history-url">${item.url}</span>
+                <div class="history-meta">
+                    <span class="time-tag">${item.response_time !== null ? item.response_time + " ms" : "N/A"}</span>
+                    <span class="badge ${item.ok ? "badge-green" : "badge-red"}">
+                        ${item.ok ? "Online" : "Offline"}
+                    </span>
+                </div>
+            </div>
+        `).join("");
+    }
+
+    document.getElementById("urlInput").addEventListener("keydown", function(e) {
+        if (e.key === "Enter") checkURL();
+    });
+</script>
+
+</body>
+</html>
